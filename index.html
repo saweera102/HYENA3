@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>🧠 HYENA - Guess The Photo</title>
+<style>
+    :root { --main-cyan: #00e5ff; --main-red: #ff0044; --main-green: #2ecc71; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    
+    body { 
+        margin: 0; min-height: 100vh; color: #fff; background: #111;
+        display: flex; justify-content: center; align-items: center; overflow: hidden;
+    }
+
+    /* Background Settings */
+    #bgVideo { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: -2; filter: brightness(.35); }
+    body::before { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: -1; }
+
+    /* Utility */
+    .hidden { display: none !important; }
+    .flex-center { display: flex; flex-direction: column; align-items: center; }
+    button { cursor: pointer; border: none; font-weight: bold; transition: .2s; border-radius: 12px; }
+    button:active { transform: scale(.9); }
+
+    /* Home & Result */
+    #home, #result { text-align: center; }
+    .logo { width: 240px; height: 240px; border-radius: 50%; border: 4px solid var(--main-cyan); box-shadow: 0 0 30px var(--main-cyan); animation: float 3s ease-in-out infinite; }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+    .set-btn { padding: 20px 30px; background: rgba(0,229,255,.1); color: #fff; border: 1px solid var(--main-cyan); margin: 10px; }
+    .set-btn:hover { background: var(--main-cyan); color: #000; box-shadow: 0 0 20px var(--main-cyan); }
+
+    /* Game Interface */
+    #game { width: 100%; max-width: 850px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; width: 90%; background: rgba(0,0,0,0.4); padding: 15px 30px; border-radius: 20px; margin-bottom: 15px; }
+    .timer { font-size: 50px; color: var(--main-cyan); text-shadow: 0 0 15px var(--main-cyan); }
+    .blink { animation: blink .8s infinite; color: var(--main-red); }
+    @keyframes blink { 50% { opacity: .2; } }
+
+    #photo { width: 90%; height: 450px; border: 4px solid var(--main-cyan); border-radius: 25px; overflow: hidden; position: relative; background: #000; }
+    #photo img { width: 100%; height: 100%; object-fit: contain; animation: cinematic .4s ease; }
+    @keyframes cinematic { from { opacity: 0; transform: scale(1.1); } }
+
+    .display-box { margin-top: 15px; width: 90%; padding: 20px; font-size: 30px; background: rgba(0,0,0,0.7); border: 2px solid var(--main-cyan); color: var(--main-cyan); text-align: center; border-radius: 15px; }
+
+    .controls { margin-top: 25px; display: flex; gap: 15px; }
+    .btn-act { padding: 15px 40px; font-size: 20px; color: #fff; }
+    .btn-correct { background: var(--main-green); }
+    .btn-wrong { background: var(--main-red); }
+    .btn-skip { background: #f39c12; }
+
+    /* FX */
+    .correctFX { border-color: var(--main-green) !important; box-shadow: 0 0 40px var(--main-green); }
+    .wrongFX { border-color: var(--main-red) !important; box-shadow: 0 0 40px var(--main-red); }
+
+    #countdown { position: fixed; inset: 0; background: rgba(0,0,0,0.85); font-size: 150px; color: var(--main-cyan); z-index: 100; }
+</style>
+</head>
+<body>
+
+<video id="bgVideo" autoplay muted loop playsinline><source src="bg3.mp4" type="video/mp4"></video>
+
+<div id="home" class="flex-center">
+    <img src="logo3.png" class="logo">
+    <h1 style="letter-spacing:8px">HYENA</h1>
+    <div class="sets">
+        <button class="set-btn" onclick="startGame(0)">BOX 1<br>สัตว์</button>
+        <button class="set-btn" onclick="startGame(1)">BOX 2<br>คนดังในกระแส</button>
+        <button class="set-btn" onclick="startGame(2)">BOX 3<br>ตัวการ์ตูน</button>
+    </div>
+</div>
+
+<div id="game" class="flex-center hidden">
+    <div class="top-bar">
+        <div class="timer" id="timeDisp">120</div>
+        <div style="font-size:25px">
+            <span style="color:var(--main-green)">✔ <span id="cCount">0</span></span>
+            <span style="color:var(--main-red); margin-left:15px">❌ <span id="wCount">0</span></span>
+        </div>
+        <input type="range" id="vol" min="0" max="1" step="0.1" value="0.5">
+    </div>
+
+    <div id="photo"></div>
+    <div class="display-box" id="nameDisp"></div>
+
+    <div class="controls">
+        <button class="btn-act btn-correct" onclick="handleAns('correct')">ถูก</button>
+        <button class="btn-act btn-wrong" onclick="handleAns('wrong')">ผิด</button>
+        <button class="btn-act btn-skip" onclick="handleAns('skip')">ข้าม</button>
+    </div>
+    <button style="margin-top:20px; background:none; color:#aaa" onclick="resetGame()">🏠 กลับหน้าแรก</button>
+</div>
+
+<div id="result" class="flex-center hidden">
+    <h1 style="color:var(--main-cyan)">🏆 สรุปผล</h1>
+    <div id="summary" style="font-size:25px; margin-bottom:20px"></div>
+    <button class="set-btn" onclick="resetGame()">เล่นอีกครั้ง</button>
+</div>
+
+<div id="countdown" class="flex-center hidden"></div>
+<audio id="bgm" src="so3.mp3" loop></audio>
+
+<script>
+const imageSets = [
+    { f: ["z1.jpg","z3.jpg","z6.jpg","z7.jpg","z10.jpg","z11.jpg","z12.jpg","z13.jpg","z14.jpg","z15.jpg"], 
+      n: ["สมเสร็จ", "กระซู่", "คาปิบาร่า", "ชะมด", "เป็ดแมนดาริน", "พังพอน", "นกแก้วมาคอว์", "เสือซีต้าร์", "สลอท", "อัลปาก้า"] },
+    { f: ["x3.jpg","x5.jpg","x7.jpg","x8.jpg","x9.jpg","x10.jpg","x11.jpg","x12.jpg","x13.jpg","x14.jpg"], 
+      n: ["เอ็ม ออนิว", "อาจารย์เบียร์", "ป๊อปสยาม", "ปู่มหามุณี", "เก่ง ลายพราง", "เจ๊แขก", "ครูเพ็ญศรี", "ลุงพล", "เต้ มงคลกิตติ์", "ลุงเอ"] },
+    { f: ["c1.jpg","c2.jpg","c3.jpg","c5.jpg","c7.jpg","c9.jpg","c10.jpg","c11.jpg","c13.jpg","c14.jpg"], 
+      n: ["มินเนี่ยน", "อาราเร่", "โคนัน", "ก้านกล้วย", "ปิกาจู", "ไมค์ วาซอว์สกี้", "เบ็นเท็น", "ชินจัง", "การ์ฟิลด์", "ลู่ฟี่"] }
+];
+
+let currentSet = [], idx = 0, score = {c:0, w:0}, time = 150, timer;
+const $ = q => document.querySelector(q);
+
+function startGame(id) {
+    // ผสมคำถาม
+    currentSet = imageSets[id].f.map((file, i) => ({ file, name: imageSets[id].n[i] })).sort(() => Math.random() - 0.5);
+    idx = 0; score = {c:0, w:0}; time = 120;
+    
+    $('#home').classList.add('hidden');
+    $('#result').classList.add('hidden');
+    $('#game').classList.remove('hidden');
+    updateStats();
+    
+    // นับถอยหลัง 3 2 1
+    let n = 3;
+    const cd = $('#countdown');
+    cd.innerText = n;
+    cd.classList.remove('hidden');
+    
+    const countTask = setInterval(() => {
+        n--;
+        if(n === 0) {
+            clearInterval(countTask);
+            cd.classList.add('hidden');
+            $('#bgm').play();
+            renderCard();
+            startTimer();
+        } else cd.innerText = n;
+    }, 1000);
+}
+
+function startTimer() {
+    clearInterval(timer);
+    timer = setInterval(() => {
+        time--;
+        $('#timeDisp').innerText = time;
+        if(time <= 10) $('#timeDisp').classList.add('blink');
+        if(time <= 0) endGame();
+    }, 1000);
+}
+
+function renderCard() {
+    if(idx >= currentSet.length) return endGame();
+    const box = $('#photo');
+    box.className = ""; // ล้าง FX
+    box.innerHTML = `<img src="${currentSet[idx].file}">`;
+    $('#nameDisp').innerText = currentSet[idx].name;
+}
+
+function handleAns(type) {
+    const box = $('#photo');
+    if(type === 'correct') { score.c++; box.classList.add('correctFX'); }
+    else { score.w++; if(type !== 'skip') box.classList.add('wrongFX'); }
+    
+    idx++;
+    updateStats();
+    setTimeout(renderCard, 250);
+}
+
+function updateStats() {
+    $('#cCount').innerText = score.c;
+    $('#wCount').innerText = score.w;
+    $('#timeDisp').innerText = time;
+}
+
+function endGame() {
+    clearInterval(timer);
+    $('#bgm').pause();
+    $('#game').classList.add('hidden');
+    $('#result').classList.remove('hidden');
+    $('#summary').innerHTML = `✔ ตอบถูก ${score.c}<br>❌ ผิด/ข้าม ${score.w}`;
+}
+
+function resetGame() {
+    clearInterval(timer);
+    $('#bgm').pause();
+    $('#bgm').currentTime = 0;
+    $('#home').classList.remove('hidden');
+    $('#game').classList.add('hidden');
+    $('#result').classList.add('hidden');
+    $('#timeDisp').classList.remove('blink');
+}
+
+$('#vol').oninput = e => $('#bgm').volume = e.target.value;
+</script>
+</body>
+</html>
